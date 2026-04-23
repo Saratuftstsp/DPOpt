@@ -104,6 +104,8 @@ planNode::planNode(BinaryOperator* bin_op, SecureRelation* input_rel1, planNode*
 // Running the operator in the planNode and connecting to its parent
 SecureRelation* planNode::get_output(){
     std::cout << node_name << endl;
+    bool delete_left = true;
+    bool delete_right = true;
     auto start_time = std::chrono::high_resolution_clock::now();
     auto end_time = std::chrono::high_resolution_clock::now();
     SecureRelation* output = new SecureRelation();
@@ -119,6 +121,7 @@ SecureRelation* planNode::get_output(){
             start_time = std::chrono::high_resolution_clock::now();
             *output = up->execute(*input);
             end_time = std::chrono::high_resolution_clock::now();
+            delete input;
         }
     }
     // Case 2: Binary operator
@@ -135,6 +138,7 @@ SecureRelation* planNode::get_output(){
                 start_time = std::chrono::high_resolution_clock::now();
                 *output = bp -> execute(*input1, *right_input);
                 end_time = std::chrono::high_resolution_clock::now();
+                delete right_input;
             }
         }else{
             SecureRelation* left_input = previous1 -> get_output();
@@ -144,12 +148,13 @@ SecureRelation* planNode::get_output(){
                 start_time = std::chrono::high_resolution_clock::now();
                 *output = bp -> execute(*left_input, *input2);
                 end_time = std::chrono::high_resolution_clock::now();
-            //Case 2d) left child is a secure relation and right child is another operator
+            //Case 2d) left child is an operator and right child is another operator
             }else{
                 SecureRelation* right_input = previous2 -> get_output();
                 start_time = std::chrono::high_resolution_clock::now();
                 *output = bp -> execute(*left_input, *right_input);
                 end_time = std::chrono::high_resolution_clock::now();
+                delete right_input;
             }
         }
     }
