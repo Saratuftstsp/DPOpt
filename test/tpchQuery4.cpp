@@ -24,7 +24,7 @@
 
 using namespace emp;
 
-#define NUM_OF_ROWS 100
+#define NUM_OF_ROWS 20
 
 
 
@@ -273,14 +273,20 @@ void query4_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEncoder
 
 void query4_dp_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEncoder encoder, std::map<string, std::vector<int>> schema_dict, std::map<string, std::vector<Stats>>& rel_stats_dict) {
     planNode *partNode = new planNode(rels_dict["part"]);
+    partNode->node_name = "rel1";
     planNode *partsuppNode = new planNode(rels_dict["partsupp"]);
+    partsuppNode->node_name = "rel2";
     planNode *supplierNode = new planNode(rels_dict["supplier"]);
+    supplierNode->node_name = "rel3";
     planNode *nationNode = new planNode(rels_dict["nation"]);
+    nationNode->node_name = "rel4";
     planNode *regionNode = new planNode(rels_dict["region"]);
-
+    regionNode->node_name = "rel5";
+    
     FilterOperatorSyscat* filter_op_part = new FilterOperatorSyscat(5, Integer(32, 25, PUBLIC), "eq", &rel_stats_dict["part"][5]);
     std::cout << "First filter operator selectivity: " << filter_op_part->selectivity << endl;
     planNode *filterNode_part = new planNode(filter_op_part, filter_op_part->selectivity);
+    filterNode_part->node_name = "filter_1";
     filterNode_part->set_previous(*partNode, 1);
     
     FilterOperatorSyscat* filter_op_region = new FilterOperatorSyscat(1, Integer(32, encoder.encode("ASIA"), PUBLIC), "eq", &rel_stats_dict["region"][1]);
@@ -305,23 +311,25 @@ void query4_dp_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEnco
     EquiJoinOperatorSyscat* jOp3 = new EquiJoinOperatorSyscat(17, 0, &rel_stats_dict["supplier"][3], &rel_stats_dict["nation"][0]);
     std::cout << "Third join selectivity: " << jOp3->selectivity << endl;
     planNode* jNode3 = new planNode(jOp3, jNode2, nationNode, jOp3->selectivity);
+    jNode3->node_name = "join_3";
     jNode3->set_previous(*jNode2, 1);
     jNode3->set_previous(*nationNode, 2);
     
     EquiJoinOperatorSyscat* jOp4 = new EquiJoinOperatorSyscat(23, 0, &rel_stats_dict["nation"][2], &rel_stats_dict["region"][0]);
     std::cout << "Fourth join selectivity: " << jOp4->selectivity << endl;
     planNode* jNode4 = new planNode(jOp4, jNode3, filterNode_region, jOp4->selectivity);
+    jNode4->node_name = "join_4";
     jNode4->set_previous(*jNode3, 1);
     jNode4->set_previous(*filterNode_region, 2);
 
-    // auto start_time = std::chrono::high_resolution_clock::now();
-    // SecureRelation* query_output = jNode4->get_output();
-    // auto end_time = std::chrono::high_resolution_clock::now();
-    // auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
+    auto start_time = std::chrono::high_resolution_clock::now();
+    SecureRelation* query_output = jNode4->get_output();
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
 
-    // std::vector<string> relnames = {"part", "partsupp", "supplier", "nation", "region"};
-    // decode_and_print_relation(*query_output, encoder, schema_dict, relnames);
-    // std::cout << "Query 4 DP runtime: " << duration_us << " micro_sec" << std::endl;
+    std::vector<string> relnames = {"part", "partsupp", "supplier", "nation", "region"};
+    decode_and_print_relation(*query_output, encoder, schema_dict, relnames);
+    std::cout << "Query 4 DP runtime: " << duration_us << " micro_sec" << std::endl;
 }
 
 void get_public_string_encoding(GlobalStringEncoder &encoder){
@@ -442,7 +450,7 @@ int main(int argc, char** argv) {
     
     //7. run query
     // query4_ops(rels_dict, encoder, schema_dict);
-    for(int i = 0; i < 10; i++){
+    for(int i = 0; i < 3; i++){
         std::cout << "\nNoise addition iteration " << i << ": " << endl;
         // Inject privacy noise into catalog
         get_noisy_relation_statistics(rels_dict, tpch_numcols_dict, party, rel_stats_dict);

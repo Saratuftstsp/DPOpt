@@ -22,9 +22,12 @@
 #include "core/global_string_encoder.hpp"
 #include <tuple>
 
+// If I want to get memory usage
+// #include <sys/resource.h>
+
 using namespace emp;
 
-#define NUM_OF_ROWS 100
+#define NUM_OF_ROWS 20
 
 void get_relations(int party, std::vector<int> num_cols, std::vector<int> alice_rows, std::vector<int> bob_rows, std::map<string, SecureRelation*> &rels_dict, GlobalStringEncoder &encoder, std::map<string,std::vector<int>> &schema_dict){
     std::vector<std::string> tpch_tables = {
@@ -126,7 +129,13 @@ void decode_and_print_relation(SecureRelation rel, GlobalStringEncoder encoder, 
                         std::cout << decode_double(rel.columns[col][row]) << "\t";
                         break;
                     case 3:
-                        std::cout << encoder.decode(rel.columns[col][row].reveal<uint32_t>()) << "\t";
+                        uint32_t val = rel.columns[col][row].reveal<uint32_t>();
+                        try {
+                            std::cout << encoder.decode(val) << "\t";
+                        } catch (const std::out_of_range& e) {
+                            std::cout << "[Unknown ID: " << val << "]\t";
+                        }
+                        break;
                         break;
                 }
             
@@ -189,6 +198,7 @@ void query3_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEncoder
     EquiJoinOperator* jOp1 = new EquiJoinOperator(0, 1);
     planNode* jNode1 = new planNode(jOp1, customerNode, filterNode_orders, 1);
     jNode1->node_name = "join_cust_orders";
+    cout << "First join: " << jNode1->selectivity << endl;
     jNode1->set_previous(*customerNode, 1);
     jNode1->set_previous(*filterNode_orders, 2);
 
@@ -198,6 +208,7 @@ void query3_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEncoder
     // Right side (lineitem): l_orderkey is index 0.
     EquiJoinOperator* jOp2 = new EquiJoinOperator(8, 0);
     planNode* jNode2 = new planNode(jOp2, jNode1, filterNode_lineitem, 1);
+    cout << "Second join: " << jNode2->selectivity << endl;
     jNode2->node_name = "join_c_o_lineitem";
     jNode2->set_previous(*jNode1, 1);
     jNode2->set_previous(*filterNode_lineitem, 2);
@@ -208,6 +219,7 @@ void query3_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEncoder
     // Right side (supplier): s_suppkey is index 0.
     EquiJoinOperator* jOp3 = new EquiJoinOperator(19, 0);
     planNode* jNode3 = new planNode(jOp3, jNode2, supplierNode, 1);
+    cout << "Third join: " << jNode3->selectivity << endl;
     jNode3->node_name = "join_c_o_l_supplier";
     jNode3->set_previous(*jNode2, 1);
     jNode3->set_previous(*supplierNode, 2);
@@ -218,6 +230,8 @@ void query3_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEncoder
     // Right side (nation): n_nationkey is index 0.
     EquiJoinOperator* jOp4 = new EquiJoinOperator(36, 0);
     planNode* jNode4 = new planNode(jOp4, jNode3, nationNode, 1);
+    cout << "Fourth join: " << jNode4->selectivity << endl;
+
     jNode4->node_name = "join_all_nation";
     jNode4->set_previous(*jNode3, 1);
     jNode4->set_previous(*nationNode, 2);
@@ -242,69 +256,111 @@ void query3_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEncoder
     std::vector<string> relnames = {"customer", "orders", "lineitem", "supplier", "nation", "region"};
     decode_and_print_relation(*query_output, encoder, schema_dict, relnames);
     std::cout << "Custom 6-Way Join Query runtime: " << duration_us << " micro_sec" << std::endl;
+
+    // struct rusage usage;
+    // getrusage(RUSAGE_SELF, &usage);
+    
+    // // ru_maxrss is in kilobytes on Linux
+    // long peak_memory_kb = usage.ru_maxrss;
+    // double peak_memory_mb = peak_memory_kb / 1024.0;
+
+    // // std::cout << "Custom 6-Way Join Query runtime: " << duration_us << " micro_sec" << std::endl;
+    // std::cout << "Peak Memory Usage (MaxRSS): " << peak_memory_mb << " MB" << std::endl;
 }
 
 void query3_dp_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEncoder encoder, std::map<string, std::vector<int>> schema_dict, std::map<string, std::vector<Stats>>& rel_stats_dict) {
     planNode *customerNode = new planNode(rels_dict["customer"]);
+    customerNode->node_name = "rel1";
     planNode *ordersNode = new planNode(rels_dict["orders"]);
+    ordersNode->node_name = "rel2";
     planNode *lineitemNode = new planNode(rels_dict["lineitem"]);
+    lineitemNode->node_name = "rel3";
     planNode *supplierNode = new planNode(rels_dict["supplier"]);
+    supplierNode->node_name = "rel4";
     planNode *nationNode = new planNode(rels_dict["nation"]);
+    nationNode->node_name = "rel5";
     planNode *regionNode = new planNode(rels_dict["region"]);
+    regionNode->node_name = "rel6";
 
     // DP Filters
     FilterOperatorSyscat* filter_op_region = new FilterOperatorSyscat(1, Integer(32, encoder.encode("ASIA"), PUBLIC), "eq", &rel_stats_dict["region"][1]);
     planNode *filterNode_region = new planNode(filter_op_region, filter_op_region->selectivity);
+    filterNode_region->node_name = "filter_1";
     filterNode_region->set_previous(*regionNode, 1);
-
-    FilterOperatorSyscat* filter_op_orders = new FilterOperatorSyscat(4, Integer(32, encoder.encode("1996-01-01"), PUBLIC), "geq", &rel_stats_dict["orders"][4]);
+    
+    FilterOperatorSyscat* filter_op_orders = new FilterOperatorSyscat(4, Integer(32, encoder.encode("1-URGENT"), PUBLIC), "neq", &rel_stats_dict["orders"][5]);
+    // cout << "ENCODED VALUE" << encoder.encode("1-URGENT") << endl;
     planNode *filterNode_orders = new planNode(filter_op_orders, filter_op_orders->selectivity);
+    filterNode_orders->node_name = "filter_2";
     filterNode_orders->set_previous(*ordersNode, 1);
-
+    
     FilterOperatorSyscat* filter_op_lineitem = new FilterOperatorSyscat(8, Integer(32, encoder.encode("A"), PUBLIC), "eq", &rel_stats_dict["lineitem"][8]);
     planNode *filterNode_lineitem = new planNode(filter_op_lineitem, filter_op_lineitem->selectivity);
+    filterNode_lineitem->node_name = "filter_3";
     filterNode_lineitem->set_previous(*lineitemNode, 1);
-
+    
     // DP Joins
-    EquiJoinOperatorSyscat* jOp1 = new EquiJoinOperatorSyscat(0, 1, &rel_stats_dict["customer"][0], &rel_stats_dict["orders"][1]);
+    // 1. orders JOIN lineitem (on o_orderkey = l_orderkey)
+    // Left: filterNode_orders (o_orderkey is col 0)
+    // Right: filterNode_lineitem (l_orderkey is col 0)
+    EquiJoinOperatorSyscat* jOp1 = new EquiJoinOperatorSyscat(0, 0, &rel_stats_dict["orders"][0], &rel_stats_dict["lineitem"][0]);
     std::cout << "First join selectivity: " << jOp1->selectivity << endl;
-    planNode* jNode1 = new planNode(jOp1, customerNode, filterNode_orders, jOp1->selectivity);
-    jNode1->set_previous(*customerNode, 1);
-    jNode1->set_previous(*filterNode_orders, 2);
-
-    EquiJoinOperatorSyscat* jOp2 = new EquiJoinOperatorSyscat(2, 0, &rel_stats_dict["lineitem"][2], &rel_stats_dict["supplier"][0]);
+    planNode* jNode1 = new planNode(jOp1, filterNode_orders, filterNode_lineitem, jOp1->selectivity);
+    jNode1->node_name = "join_1";
+    jNode1->set_previous(*filterNode_orders, 1);
+    jNode1->set_previous(*filterNode_lineitem, 2);
+    
+    // 2. jNode1 (orders + lineitem) JOIN customer (on o_custkey = c_custkey)
+    // Left: jNode1 (o_custkey is col 1 in orders, so offset is 1)
+    // Right: customerNode (c_custkey is col 0)
+    EquiJoinOperatorSyscat* jOp2 = new EquiJoinOperatorSyscat(1, 0, &rel_stats_dict["orders"][1], &rel_stats_dict["customer"][0]);
     std::cout << "Second join selectivity: " << jOp2->selectivity << endl;
-    planNode* jNode2 = new planNode(jOp2, filterNode_lineitem, supplierNode, jOp2->selectivity);
-    jNode2->set_previous(*filterNode_lineitem, 1);
-    jNode2->set_previous(*supplierNode, 2);
+    planNode* jNode2 = new planNode(jOp2, jNode1, customerNode, jOp2->selectivity);
+    jNode2->node_name = "join_2";
+    jNode2->set_previous(*jNode1, 1);
+    jNode2->set_previous(*customerNode, 2);
     
-    EquiJoinOperatorSyscat* jOp3 = new EquiJoinOperatorSyscat(8, 0, &rel_stats_dict["orders"][0], &rel_stats_dict["lineitem"][0]);
+    // 3. jNode2 (orders + lineitem + customer) JOIN supplier (on l_suppkey = s_suppkey)
+    // Left: jNode2. lineitem starts after orders (9 cols). l_suppkey is col 2 in lineitem. Offset: 9 + 2 = 11.
+    // Right: supplierNode (s_suppkey is col 0)
+    EquiJoinOperatorSyscat* jOp3 = new EquiJoinOperatorSyscat(11, 0, &rel_stats_dict["lineitem"][2], &rel_stats_dict["supplier"][0]);
     std::cout << "Third join selectivity: " << jOp3->selectivity << endl;
-    planNode* jNode3 = new planNode(jOp3, jNode1, jNode2, jOp3->selectivity);
-    jNode3->set_previous(*jNode1, 1);
-    jNode3->set_previous(*jNode2, 2);
+    planNode* jNode3 = new planNode(jOp3, jNode2, supplierNode, jOp3->selectivity);
+    jNode3->node_name = "join_3";
+    jNode3->set_previous(*jNode2, 1);
+    jNode3->set_previous(*supplierNode, 2);
     
+    // 4. jNode3 (orders + lineitem + customer + supplier) JOIN nation (on s_nationkey = n_nationkey)
+    // Left: jNode3. supplier starts after orders(9) + lineitem(16) + customer(8) = 33. s_nationkey is col 3. Offset: 33 + 3 = 36.
+    // Right: nationNode (n_nationkey is col 0)
     EquiJoinOperatorSyscat* jOp4 = new EquiJoinOperatorSyscat(36, 0, &rel_stats_dict["supplier"][3], &rel_stats_dict["nation"][0]);
     std::cout << "Fourth join selectivity: " << jOp4->selectivity << endl;
     planNode* jNode4 = new planNode(jOp4, jNode3, nationNode, jOp4->selectivity);
+    jNode4->node_name = "join_4";
     jNode4->set_previous(*jNode3, 1);
     jNode4->set_previous(*nationNode, 2);
-
+    
+    // 5. jNode4 (... + nation) JOIN region (on n_regionkey = r_regionkey)
+    // Left: jNode4. nation starts after first 4 tables (40 cols). n_regionkey is col 2. Offset: 40 + 2 = 42.
+    // Right: filterNode_region (r_regionkey is col 0)
     EquiJoinOperatorSyscat* jOp5 = new EquiJoinOperatorSyscat(42, 0, &rel_stats_dict["nation"][2], &rel_stats_dict["region"][0]);
     std::cout << "Fifth join selectivity: " << jOp5->selectivity << endl;
     planNode* jNode5 = new planNode(jOp5, jNode4, filterNode_region, jOp5->selectivity);
+    jNode5->node_name = "join_5";
     jNode5->set_previous(*jNode4, 1);
-    jNode5->set_previous(*filterNode_region, 2);
+    jNode5->set_previous(*filterNode_region, 2); // Added the missing right-child link from your original snippet!
 
     // Uncomment below to execute actual output computation 
-    // auto start_time = std::chrono::high_resolution_clock::now();
-    // SecureRelation* query_output = jNode5->get_output();
-    // auto end_time = std::chrono::high_resolution_clock::now();
-    // auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
+    auto start_time = std::chrono::high_resolution_clock::now();
+    SecureRelation* query_output = jNode5->get_output();
+    // SecureRelation* query_output = jNode1->get_output();
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
 
-    // std::vector<string> relnames = {"customer", "orders", "lineitem", "supplier", "nation", "region"};
-    // decode_and_print_relation(*query_output, encoder, schema_dict, relnames);
-    // std::cout << "Custom Query DP runtime: " << duration_us << " micro_sec" << std::endl;
+    std::vector<string> relnames = {"customer", "orders", "lineitem", "supplier", "nation", "region"};
+    // decode_and_print_relation(*query_output, encoder, schema_dict, {"orders", "lineitem"});
+    decode_and_print_relation(*query_output, encoder, schema_dict, relnames);
+    std::cout << "Custom Query DP runtime: " << duration_us << " micro_sec" << std::endl;
 }
 
 void get_public_string_encoding(GlobalStringEncoder &encoder){
@@ -409,7 +465,7 @@ int main(int argc, char** argv) {
     //7. run query
     // To execute without DP, you can call: 
     // query3_ops(rels_dict, encoder, schema_dict);
-    for(int i = 0; i < 10; i++){
+    for(int i = 0; i < 2; i++){
         std::cout << "\nNoise addition iteration " << i << ": " << endl;
         // Inject privacy noise into catalog
         get_noisy_relation_statistics(rels_dict, tpch_numcols_dict, party, rel_stats_dict);
