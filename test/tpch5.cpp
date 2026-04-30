@@ -25,7 +25,7 @@
 
 using namespace emp;
 
-#define NUM_OF_ROWS 100
+#define NUM_OF_ROWS 20
 
 
 
@@ -263,6 +263,7 @@ void tpch_q5_prev_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringE
     std::vector<string> relnames = {"customer", "orders", "lineitem", "nation"};
     //decode_and_print_relation(*query_output, encoder, schema_dict, relnames);
     std::cout << "String Join query runtime oblivious case: " << duration_us << " micro_sec" << std::endl;
+    std::cout << "BASE NODE CHECK: " << rels_dict["customer"]->flags.size() << endl;
 
 }
 
@@ -321,11 +322,18 @@ void tpch_q5_dp_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEnc
     jNode3->set_previous(*jNode2, 1);
     jNode3->set_previous(*filterNode1, 2);
 
+    //Cost model output
+    CostModel cm;
+    float cost = 0;
+    std::tuple<float,float> costModel_output = cm.get_cost(jNode3, cost, 1);
+    float costModel_cost = std::get<0>(costModel_output);
+    std::cout << "CostModel cost dp case plan 2: " << costModel_cost << endl;
+
 
     //Record runtime
     auto start_time = std::chrono::high_resolution_clock::now();
     SecureRelation* query_output;
-    /*for(int i= 0; i < 1; i++){
+    for(int i= 0; i < 1; i++){
         query_output = jNode3->get_output();
     }
     //(*query_output).print_relation("Testing query output: ");
@@ -333,9 +341,89 @@ void tpch_q5_dp_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEnc
     auto duration_filter_by_fixed_value = std::chrono::duration_cast<std::chrono::milliseconds>((end_time - start_time)).count();
     auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
     //query_output->print_relation("Decrypted query output:");
-    std::vector<string> relnames = {"customer", "orders", "lineitem", "nation"};
+    //std::vector<string> relnames = {"customer", "orders", "lineitem", "nation"};
     //decode_and_print_relation(*query_output, encoder, schema_dict, relnames);
-    std::cout << "String Join query runtime dp case: " << duration_us << " micro_sec" << std::endl;*/
+    std::cout << "String Join query runtime dp case: " << duration_us << " micro_sec" << std::endl;
+
+}
+
+
+void tpch_q5_dp_ops_obl_plan(std::map<string, SecureRelation*> rels_dict, GlobalStringEncoder encoder, std::map<string, std::vector<int>> schema_dict,std::map<string, std::vector<Stats>> rel_stats_dict){
+    planNode *testNode1 = new planNode(rels_dict["customer"]);
+    testNode1->node_name = "rel1";
+    
+
+    planNode *testNode2 = new planNode(rels_dict["orders"]);
+    testNode2->node_name = "rel2";
+    
+    
+    planNode *testNode3 = new planNode(rels_dict["lineitem"]);
+    testNode3->node_name = "rel3";
+    
+
+    planNode *testNode4 = new planNode(rels_dict["nation"]);
+    testNode4->node_name = "rel4";
+
+    string filter_val = "JORDAN";
+    uint32_t id = encoder.encode(filter_val);
+    FilterOperatorSyscat* filter_op1 = new FilterOperatorSyscat(1, Integer(32, id, PUBLIC), "eq", &rel_stats_dict["nation"][1]);
+    /*int idx_of_filter_val = 0;
+    for(int i = 0; i < rel_stats_dict["nation"][1].domain.size(); i++){
+        if (rel_stats_dict["nation"][1].domain[i] == id){
+            idx_of_filter_val = i;
+            break;
+        }
+    }
+    std::cout << idx_of_filter_val << endl;*/
+    planNode *filterNode1 = new planNode(filter_op1, filter_op1->selectivity);
+    std::cout << "Filter operator selectivity: " << filter_op1->selectivity << endl;
+    filterNode1->node_name = "filter_1";
+    filterNode1->set_previous(*testNode4, 1);
+
+    EquiJoinOperatorSyscat* jOp1 = new EquiJoinOperatorSyscat(0, 1, &rel_stats_dict["customer"][0], &rel_stats_dict["orders"][1]);
+    std::cout << "First join selectivity: " << jOp1->selectivity << endl;
+    planNode* jNode1 = new planNode(jOp1, testNode1, testNode2, jOp1->selectivity);
+    jNode1->node_name = "join_1";
+    jNode1->set_previous(*testNode1, 1);
+    jNode1->set_previous(*testNode2, 2);
+
+    EquiJoinOperatorSyscat* jOp2 = new EquiJoinOperatorSyscat(8, 0, &rel_stats_dict["orders"][0], &rel_stats_dict["lineitem"][0]);
+    std::cout << "Second join selectivity: " << jOp2->selectivity << endl;
+    planNode* jNode2 = new planNode(jOp2, jNode1, testNode3, jOp2->selectivity);
+    jNode2->node_name = "join_2";
+    jNode2->set_previous(*jNode1, 1);
+    jNode2->set_previous(*testNode3, 2);
+
+
+    EquiJoinOperatorSyscat* jOp3 = new EquiJoinOperatorSyscat(3, 0, &rel_stats_dict["customer"][3], &rel_stats_dict["nation"][0]);
+    std::cout << "Third join selectivity: " << jOp3->selectivity << endl;
+    planNode* jNode3 = new planNode(jOp3, jNode2, filterNode1, jOp3->selectivity);
+    jNode3->node_name = "join_3";
+    jNode3->set_previous(*jNode2, 1);
+    jNode3->set_previous(*filterNode1, 2);
+
+
+    //Cost model output
+    CostModel cm;
+    float cost = 0;
+    std::tuple<float,float> costModel_output = cm.get_cost(jNode3, cost, 1);
+    float costModel_cost = std::get<0>(costModel_output);
+    std::cout << "CostModel cost dp case plan 1: " << costModel_cost << endl;
+
+    //Record runtime
+    auto start_time = std::chrono::high_resolution_clock::now();
+    SecureRelation* query_output;
+    for(int i= 0; i < 1; i++){
+        query_output = jNode3->get_output();
+    }
+    //(*query_output).print_relation("Testing query output: ");
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration_filter_by_fixed_value = std::chrono::duration_cast<std::chrono::milliseconds>((end_time - start_time)).count();
+    auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
+    //query_output->print_relation("Decrypted query output:");
+    //std::vector<string> relnames = {"customer", "orders", "lineitem", "nation"};
+    //decode_and_print_relation(*query_output, encoder, schema_dict, relnames);
+    std::cout << "String Join query runtime dp case: " << duration_us << " micro_sec" << std::endl;
 
 }
 
@@ -448,7 +536,7 @@ int main(int argc, char** argv) {
         std::vector<int> schema;
         schema_dict[tpch_tables[i]] = schema;
     }
-        
+
 
     GlobalStringEncoder encoder;
     get_public_string_encoding(encoder);
@@ -456,11 +544,11 @@ int main(int argc, char** argv) {
     load_domains(rel_stats_dict, tpch_tables);
     get_noisy_relation_statistics(rels_dict, tpch_numcols_dict, party, rel_stats_dict);
 
-    for(int i = 0; i < rel_stats_dict["lineitem"][0].domain.size(); i++){
+    /*for(int i = 0; i < rel_stats_dict["lineitem"][0].domain.size(); i++){
         std::cout << "Customer " << rel_stats_dict["lineitem"][0].domain[i] << " true count and noisy count in lineitem: " << rel_stats_dict["lineitem"][0].mcf_priv[i].reveal<int>() << ", " << rel_stats_dict["lineitem"][0].mcf_noisy[i] << endl;
         //std::cout << "Customer " << rel_stats_dict["lineitem"][0].domain[i] << " true count in lineitem: " << rel_stats_dict["lineitem"][0].mcf_priv[i].reveal<int>() << endl;
         //std::cout << rel_stats_dict["lineitem"][0].mcf_noisy.size() << endl;
-    }
+    }*/
     
     std::map<string, std::vector<int>> example_schema_dict; example_schema_dict["lineitem"] = schema_dict["lineitem"];
     //decode_and_print_relation(*rels_dict["lineitem"], encoder, example_schema_dict, {"lineitem"});
@@ -479,13 +567,34 @@ int main(int argc, char** argv) {
 
     // previous ops
     //std::cout << "TPCH Q5 Oblivious run: " << endl;
-    //tpch_q5_prev_ops(rels_dict, encoder, schema_dict);
-    for(int i = 0; i < 10; i++){
+    tpch_q5_prev_ops(rels_dict, encoder, schema_dict);
+    /*for(int i = 0; i < 2; i++){
         std::cout << "\nNoise addition iteration " << i << ": " << endl;
         get_noisy_relation_statistics(rels_dict, tpch_numcols_dict, party, rel_stats_dict);
         std::cout << "TPCH Q5 DP run " << i << ": "<< endl;
+        tpch_q5_dp_ops_obl_plan(rels_dict, encoder, schema_dict, rel_stats_dict);
         tpch_q5_dp_ops(rels_dict, encoder, schema_dict, rel_stats_dict);
-    }
+        std::cout << "\n____________________________________________________________________________________________________________________________________\n\n" << endl;
+    }*/
+
+    /*std::cout << "\nCopy "  << ": " << endl;
+    auto start_time = std::chrono::high_resolution_clock::now();
+    SecureRelation copy_rel = *rels_dict["customer"];
+    std::cout << rels_dict["customer"]->flags.size() << endl;
+    std::cout << copy_rel.flags.size() << endl;
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration_filter_by_fixed_value = std::chrono::duration_cast<std::chrono::milliseconds>((end_time - start_time)).count();
+    auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
+    std::cout << "Time taken to copy: " << duration_us << " microsec." << endl;*/
+    /*std::cout << "\nMove " << ": " << endl;
+    start_time = std::chrono::high_resolution_clock::now();
+    SecureRelation copy_rel2 = std::move(*rels_dict["customer"]);
+    std::cout << rels_dict["customer"]->flags.size() << endl;
+    std::cout << copy_rel2.flags.size() << endl;
+    end_time = std::chrono::high_resolution_clock::now();
+    duration_filter_by_fixed_value = std::chrono::duration_cast<std::chrono::milliseconds>((end_time - start_time)).count();
+    duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
+    std::cout << "Time taken to move: " << duration_us << " microsec." << endl;*/
     
   
     io->flush();

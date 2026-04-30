@@ -130,13 +130,13 @@ SecureRelation* planNode::get_output(){
             //Case 2a) both left child and right child is also a secure relation
             if (input2 != nullptr){
                 start_time = std::chrono::high_resolution_clock::now();
-                *output = bp -> execute(*input1, *input2);
+                *output = std::move(bp -> execute(*input1, *input2));
                 end_time = std::chrono::high_resolution_clock::now();
             //Case 2b) left child is a secure relation and right child is another operator
             }else{
                 SecureRelation* right_input = previous2 -> get_output();
                 start_time = std::chrono::high_resolution_clock::now();
-                *output = bp -> execute(*input1, *right_input);
+                *output = std::move(bp -> execute(*input1, *right_input));
                 end_time = std::chrono::high_resolution_clock::now();
                 delete right_input;
             }
