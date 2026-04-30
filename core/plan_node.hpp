@@ -104,22 +104,21 @@ planNode::planNode(BinaryOperator* bin_op, SecureRelation* input_rel1, planNode*
 // Running the operator in the planNode and connecting to its parent
 SecureRelation* planNode::get_output(){
     std::cout << node_name << endl;
-    bool delete_left = true;
-    bool delete_right = true;
+
     auto start_time = std::chrono::high_resolution_clock::now();
     auto end_time = std::chrono::high_resolution_clock::now();
-    SecureRelation* output = new SecureRelation();
+    SecureRelation* output = new SecureRelation;
     // Case 1: Unary operator
     if (up != nullptr){
         // Case 1a) input is a SecureRelation
         if (input1 != nullptr){
             start_time = std::chrono::high_resolution_clock::now();
-            *output = up->execute(*input1);
+            *output = std::move(up->execute(*input1));
             end_time = std::chrono::high_resolution_clock::now();
         }else{
-            SecureRelation* input = previous1 -> get_output();
+            SecureRelation* input = std::move(previous1 -> get_output());
             start_time = std::chrono::high_resolution_clock::now();
-            *output = up->execute(*input);
+            *output = std::move(up->execute(*input));
             end_time = std::chrono::high_resolution_clock::now();
             delete input;
         }
@@ -146,13 +145,13 @@ SecureRelation* planNode::get_output(){
             //Case 2c) left child is an operator and right child is a secure relation
             if (input2 != nullptr){
                 start_time = std::chrono::high_resolution_clock::now();
-                *output = bp -> execute(*left_input, *input2);
+                *output = std::move(bp -> execute(*left_input, *input2));
                 end_time = std::chrono::high_resolution_clock::now();
             //Case 2d) left child is an operator and right child is another operator
             }else{
                 SecureRelation* right_input = previous2 -> get_output();
                 start_time = std::chrono::high_resolution_clock::now();
-                *output = bp -> execute(*left_input, *right_input);
+                *output = std::move(bp -> execute(*left_input, *right_input));
                 end_time = std::chrono::high_resolution_clock::now();
                 delete right_input;
             }
