@@ -37,6 +37,7 @@ void DPOptimizer::dpanalyze(int num_cols, std::vector<std::vector<emp::Integer>>
 
         //get the right column's stats
         Stats stats_to_noise = rel_stats.at(col_num);
+        rel_stats.at(col_num).num_rows = columns[0].size();
         get_counts(col_num, columns[col_num], party, rel_stats.at(col_num));
         //std::cout << "Check after count: " << rel_stats[col_num].mcf.size() << endl;
     
@@ -44,7 +45,7 @@ void DPOptimizer::dpanalyze(int num_cols, std::vector<std::vector<emp::Integer>>
         //set up the Laplace distribution
         static boost::mt19937 rng(static_cast<unsigned int>(std::time(0)));
         float sensitivity = 1;
-        float epsilon = 5;
+        float epsilon = 10;
         float scale = sensitivity/epsilon;
         boost::random::exponential_distribution<> exp_dist(1.0 / scale);
         boost::variate_generator<boost::mt19937&, boost::random::exponential_distribution<> > gen(rng, exp_dist);
@@ -59,13 +60,23 @@ void DPOptimizer::dpanalyze(int num_cols, std::vector<std::vector<emp::Integer>>
             float noise = gen();   if (noise < 0){ noise = 0;} // need to set it to 0
             emp::Integer noise_from_alice(32, (party == ALICE ? noise*1000 : 0), ALICE);
             emp::Integer noise_from_bob(32, (party == BOB ? noise*1000 : 0), BOB);
-            Integer new_row_count = old_row_count + noise_from_alice + noise_from_bob; // add noise to number of rows
+            Integer total_noise = noise_from_alice + noise_from_bob;
+            rel_stats[col_num].noise_vals.push_back(total_noise);
+            Integer new_row_count = old_row_count + total_noise; // add noise to number of rows
             rel_stats[col_num].mcf_noisy.push_back(round(new_row_count.reveal<int>())); //update stats object
         }
         //std::cout << "Check after noise: " << rel_stats.at(col_num).mcf_noisy.size() << endl;
-        for(int i = 0; i < rel_stats.at(col_num).mcf_priv.size(); i++){
-            rel_stats.at(col_num).mcf_priv[i] = rel_stats.at(col_num).mcf_priv[i] / Integer(32, 1000, PUBLIC);
+        Integer true_total_priv(32, 0, PUBLIC);
+        int noisy_total;
+        int domain_size = rel_stats.at(col_num).domain.size();
+        for(int i = 0; i < domain_size; i++){
+            rel_stats.at(col_num).mcf_priv[i] = rel_stats.at(col_num).mcf_priv[i] / Integer(32, 1000, PUBLIC); // take out the multiplication by 1000 after computing the noisy counts
+            true_total_priv = true_total_priv + rel_stats.at(col_num).mcf_priv[i];
+            noisy_total = noisy_total + rel_stats.at(col_num).mcf_noisy[i];
         }
+
+        //compute and save average noise
+        rel_stats.at(col_num).avg_noise = (noisy_total - true_total_priv.reveal<int>())/domain_size;
     } 
 }
 
@@ -128,6 +139,8 @@ void DPOptimizer::get_counts(int col_idx, std::vector<emp::Integer> column, int 
     //.  and corresponding array of counts initialized to emp Integer 0
     if (!s.mcf_priv.empty()) {
         std::vector<emp::Integer>().swap(s.mcf_priv);
+        std::vector<int>().swap(s.mcf_true);
+        std::vector<emp::Integer>().swap(s.noise_vals);
     } 
     std::vector<Integer> vals_emp;
     for(int i = 0; i < s.domain.size(); i++){
@@ -148,7 +161,8 @@ void DPOptimizer::get_counts(int col_idx, std::vector<emp::Integer> column, int 
     }
 
     for(int i = 0; i < s.mcf_priv.size(); i++){
-        s.mcf_priv[i] = s.mcf_priv[i]*Integer(32, 1000, PUBLIC);
+        s.mcf_true.push_back(s.mcf_priv[i].reveal<int>());
+        s.mcf_priv[i] = s.mcf_priv[i]*Integer(32, 1000, PUBLIC); // prep to be correct to 3 decimal places
     }
     //std::cout << "Check after count: " << s.mcf_priv.size() << endl;
     //3. populate stats object partially

@@ -1,0 +1,12 @@
+connected
+Number of rows read: 1000
+Number of rows read: 1000
+Number of rows read: 1000
+Time taken to scan relations: 170 ms
+Filter 1 runtime: 451529 micro_sec
+Filter 2 runtime: 494602 micro_sec
+Join 1 runtime: 1379109 micro_sec
+Join 2 runtime: 477789559 micro_sec
+Getting rid of padding runtime: 4815 micro_sec
+Padding with flag set to 1: 0
+Test count operator: 1

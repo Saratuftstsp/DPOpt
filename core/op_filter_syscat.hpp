@@ -13,6 +13,7 @@ public:
     std::vector<emp::Integer> target_column; // A column for comparison, if applicable
     std::string condition;  // One of the conditions: "gt, geq, lt, leq, eq, neq"
     float selectivity = 1;
+    int card_est = 0;
     Stats* stats;
     int party;
 
@@ -34,7 +35,7 @@ public:
 
     void get_stat();
 
-    SecureRelation prune(SecureRelation rel);
+    void prune(SecureRelation* rel);
 
     void set_stats(Stats* stats);
 
@@ -49,6 +50,7 @@ FilterOperatorSyscat::FilterOperatorSyscat(int col_idx, const std::vector<emp::I
 
 FilterOperatorSyscat::FilterOperatorSyscat(int col_idx, const emp::Integer& target, const std::string& cnd, Stats* statistics)
     : column_index(col_idx), target_value(target), condition(cnd), stats(statistics) {
+        //this->stats.num_rows  = target_column.size();
         this-> get_stat();
     }
     
@@ -64,18 +66,30 @@ emp::Bit FilterOperatorSyscat::compare(const emp::Integer& a, const emp::Integer
 
 SecureRelation FilterOperatorSyscat::operation(const SecureRelation& input) {
     SecureRelation output = input; // Make a copy of the input relation
-    
+
     if (target_column.empty()) { // If the target is a single value
         for (int i = 0; i < input.columns[0].size(); i++) {
-            output.flags[i] = Integer(1, compare(input.columns[column_index][i], target_value, condition).reveal<bool>(), party);
+            emp::Bit flag_bit = input.flags[i][0];
+            emp::Bit comp_bit = compare(input.columns[column_index][i],target_value, condition);
+            emp::Bit comp_res = comp_bit & flag_bit;
+            //emp::Bit comp_res = compare(input.columns[column_index][i], target_column[i], condition) & input.flags[i][0];
+            //std::cout << input.columns[0][i].reveal<int>() << ", " << flag_bit.reveal<bool>() << ", " << comp_res.reveal<bool>();
+            output.flags[i] = Integer(1, comp_res.reveal<bool>(), ALICE);
+            //output.flags[i] = Integer(1, compare(input.columns[column_index][i], target_value, condition).reveal<bool>(), party);
         }
     } else { // If the target is a column
         for (int i = 0; i < input.columns[0].size(); i++) {
-            output.flags[i] = Integer(1, compare(input.columns[column_index][i], target_column[i], condition).reveal<bool>(), party);
+            emp::Bit flag_bit = input.flags[i][0];
+            emp::Bit comp_bit = compare(input.columns[column_index][i],target_column[i], condition);
+            emp::Bit comp_res = comp_bit & flag_bit;
+            //emp::Bit comp_res = compare(input.columns[column_index][i], target_column[i], condition) & input.flags[i][0];
+            std::cout << input.columns[0][i].reveal<int>() << ", " << flag_bit.reveal<bool>() << ", " << comp_res.reveal<bool>();
+            output.flags[i] = Integer(1, comp_res.reveal<bool>(), ALICE);
         }
     }
-    // resize that uses selectivity
-    return this->prune(output);
+    // resize that uses cardinality estimate
+    if(card_est > 0) {this->prune(&output);}
+    return output;
 }
 
 void FilterOperatorSyscat::get_stat(){
@@ -83,31 +97,61 @@ void FilterOperatorSyscat::get_stat(){
     // 1. Check if there are any statistics related to the specific filter ---> not done yet
     // 2. Make a secure Integer out of all the keys in mcv list and compare to target_value
     // 3. Modify the operator's selectivity field
+    stats->is_filtered = 1;
     std::vector<int> mcv = stats->domain;
     std::vector<int> mcf = stats->mcf_noisy;
-
+    int num_rows_kept = 0;
     for (int i = 0; i < mcf.size(); i++){
         int val = mcv[i];
         // this is public because no party provides it
         // and it is part of the query itself
         emp::Integer secure_val = Integer(32, val, PUBLIC);
-        int cond_val = compare(secure_val, target_value, "eq").reveal<bool>();
+        int cond_val = compare(secure_val, target_value, condition).reveal<bool>();
         if (cond_val == 1){ //if filter value found
             // change selectivity and break out of loop
-            selectivity = (mcf[i]*1.0)/(stats->num_rows); 
-            i = mcf.size() + 1;
+            num_rows_kept += mcf[i];
+            stats->restricted_domain.push_back(val);
+            stats->restricted_mcf_noisy.push_back(mcf[i]);
+            stats->restricted_mcf_true.push_back(stats->mcf_true[i]);
+            //selectivity = (mcf[i]*1.0)/(stats->num_rows); 
         }
     }
-    //std::cout << "Number of rows: " << stats->num_rows << endl;
-    //std::cout << "Selectivity after get_stat: " << selectivity << endl;
+    selectivity = (num_rows_kept * 1.0)/stats->num_rows;
+    std::cout << "Number of rows: " << stats->num_rows << endl;
+    std::cout << "Selectivity after get_stat: " << selectivity << endl;
 }
 
-SecureRelation FilterOperatorSyscat::prune(SecureRelation rel){
+void FilterOperatorSyscat::prune(SecureRelation* rel){
     auto start_time = std::chrono::high_resolution_clock::now();
-    std::cout << "Filter selectivity: " << selectivity << endl;
-    rel.sort_by_flag();
+ 
+    rel->sort_by_flag();
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
+    //std::cout << "Sort time for individual operator "<< duration_us << " micro_sec" << std::endl;
 
-    if (selectivity < 1){ // this ensures noisy selectivity of more than 1 is not considered
+    start_time = std::chrono::high_resolution_clock::now();
+    int num_rows = rel->flags.size();
+    int num_cols = rel->columns.size();
+    if ((card_est > 0) && (card_est < num_rows)){ // this ensures noisy selectivity of more than 1 is not considered
+        for(int j = 0; j < num_cols; j++){
+            rel->columns[j].resize(card_est);
+        }
+        rel->flags.resize(card_est);
+    }
+    end_time = std::chrono::high_resolution_clock::now();
+    //auto duration_filter_by_fixed_value = std::chrono::duration_cast<std::chrono::milliseconds>((end_time - start_time)).count();
+    duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
+    //std::cout << "Prune time for individual operator "<< duration_us << " micro_sec" << std::endl;
+}
+
+
+void FilterOperatorSyscat::set_stats(Stats* s){
+    stats = s;
+}
+
+#endif // FILTER_OPERATOR_SYSCAT_HPP
+
+/*if (selectivity < 1){ // this ensures noisy selectivity of more than 1 is not considered
         int num_rows = rel.flags.size();
         int num_cols = rel.columns.size();
         float start_of_prune = selectivity * num_rows + 1 ;
@@ -124,18 +168,23 @@ SecureRelation FilterOperatorSyscat::prune(SecureRelation rel){
         }
         
         return pruned_rel;
-    }
-    auto end_time = std::chrono::high_resolution_clock::now();
-    auto duration_filter_by_fixed_value = std::chrono::duration_cast<std::chrono::milliseconds>((end_time - start_time)).count();
-    auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
-    std::cout << "Prune time for individual operator "<< duration_us << " micro_sec" << std::endl;
-    return rel;
-}
+    }*/
 
-
-void FilterOperatorSyscat::set_stats(Stats* s){
-    stats = s;
-}
-
-#endif // FILTER_OPERATOR_SYSCAT_HPP
-
+/*
+int num_rows = rel.flags.size();
+        int num_cols = rel.columns.size();
+        int start_of_prune = card_est ;
+        SecureRelation pruned_rel(num_cols, start_of_prune);
+        //std::cout << "Selectivity: " << selectivity << "\n";
+        //std::cout << "Start of Prune: " << start_of_prune << "\n";
+        for(int i = 0; i < num_cols; i++){
+            for(int j=0; j < start_of_prune; j++){
+                pruned_rel.columns[i][j] = rel.columns[i][j];
+            }
+        }
+        for(int j=0; j < start_of_prune; j++){
+                pruned_rel.flags[j] = rel.flags[j];
+        }
+        
+        return pruned_rel;
+*/

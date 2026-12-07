@@ -2,6 +2,7 @@
 #define SCAN_OPERATOR_HPP
 
 #include "relation.hpp"
+#include "pubrel.hpp"
 #include <vector>
 #include <unordered_set>
 #include <iostream>
@@ -44,6 +45,17 @@ public:
     {
         operation(input, party);
     }
+
+    void execute(PublicRelation &input)
+    {
+        operation(input);
+    }
+
+    void execute(SecureRelation &input, std::vector<int> relevant_columns, const int party)
+    {
+        operation(input, relevant_columns, party);
+    }
+
     std::vector<std::string> make_dummy_row(){
         std::vector<std::string> dummy_row;
         for(int i = 0; i < num_cols; i++){
@@ -134,6 +146,39 @@ public:
         }
     }
 
+    void get_schema(PublicRelation &combinedData){
+        if (csvFileName.empty())
+        {
+            std::cerr << "Error: CSV file name not provided.\n";
+            return;
+        }
+
+        std::ifstream file(csvFileName);
+        if (!file.is_open())
+        {
+            std::cerr << "Error: Failed to open CSV file: " << csvFileName << std::endl;
+            return;
+        }
+        std::string line;
+            
+        int num_rows_to_infer_types_from = 1;
+        int i = 0;
+        std::vector<int> schema;
+        while (std::getline(file, line) && i < num_rows_to_infer_types_from){
+            schema = inferSchema(line);
+            i++;
+        }
+        combinedData.col_types = schema;
+
+        file.close();
+
+        if (combinedData.col_types.size() != num_cols) {
+                std::cerr << "Schema mismatch: expected " << num_cols << " got "
+              << combinedData.col_types.size() << std::endl;
+                exit(1);
+        }
+    }
+
     double parseDouble(const std::string& token){
         size_t pos;
         double value = std::stod(token, &pos);
@@ -177,11 +222,224 @@ public:
 
     }
 
+    int convert_cell_to_int(std::string cell, int col_type){
+        int value = 0;
+        switch (col_type){
+            case 0:
+                return (std::stoi(cell) != 0);
+            case 1:
+                //int conversion
+                return std::stoi(cell);
+            case 2:
+                 return parseDouble(cell); // or your double encoding
+            case 3:
+                //string conversion
+                return encoder.forward_[cell];
+        }
+
+    }
+
 protected:
     void operation(SecureRelation &combinedData, const int party) //add another parameter for the stats
     {  
         get_schema(combinedData);
-     
+        
+        for (int i = 0; i < combinedData.col_types.size() ; i++){
+            //std::cout << combinedData.col_types[i] << ", ";
+        }//std::cout << endl;
+        
+        if (csvFileName.empty())
+        {
+            std::cerr << "Error: CSV file name not provided.\n";
+            return;
+        }
+
+        std::ifstream file(csvFileName);
+        if (!file.is_open())
+        {
+            std::cerr << "Error: Failed to open CSV file: " << csvFileName << std::endl;
+            return;
+        }
+ 
+        
+         // 1. READ & ISOLATE
+        std::vector<std::vector<std::string>> local_data;
+        std::string line;
+        
+        int num_rows_to_read = alice_size; //alice_size == bob_size so this is okay
+        int num_rows_read = 0;
+        while (std::getline(file, line) && num_rows_read < num_rows_to_read)
+        {   //std::cout << "Raw line: \n" << line << "\n";
+            std::stringstream ss(line);
+            std::string cell;
+            std::vector<std::string> parsed_row;
+            while (std::getline(ss, cell, delimiter))
+            {  
+                //std::cout << cell << "\n";
+                parsed_row.push_back(cell);
+            }
+            local_data.push_back(parsed_row);
+            num_rows_read+=1;
+        }
+        file.close();
+        
+        // Track how many actual rows were read from the CSV before we pad with dummies
+        int num_real_rows = local_data.size();
+        // 3. SYNCHRONIZE
+        
+        // --- Phase A: Alice's Inputs ---
+        for (int i = 0; i < alice_size; i++) {
+            for (int col_idx = 0; col_idx < num_cols; col_idx++) {
+                Integer alice_val, bob_val;
+                int bit_width = (combinedData.col_types[col_idx] == 2) ? 64 : 32;
+                
+                if (party == ALICE) {
+                    alice_val = convert_cell_to_int(local_data[i][col_idx], combinedData.col_types[col_idx], ALICE);
+                    bob_val = Integer(bit_width, 0, BOB);
+                } else { // BOB
+                    alice_val = Integer(bit_width, 0, ALICE);
+                    bob_val = Integer(bit_width, 0, BOB);
+                }
+                
+                Integer ss_val = alice_val + bob_val;
+                combinedData.columns[col_idx].push_back(ss_val);
+                //std::cout << "check3\n";
+            }
+            
+            // --- NEW: Add the Row Flag ---
+            combinedData.flags.push_back(emp::Integer(1, 1, ALICE) + emp::Integer(1, 0, BOB));
+            //combinedData.flags.push_back(combinedData.columns[2][i]);
+            
+        }
+
+        // --- Phase B: Bob's Inputs ---
+        for (int i = 0; i < bob_size; i++) {
+            for (int col_idx = 0; col_idx < num_cols; col_idx++) {
+                Integer alice_val, bob_val;
+                int bit_width = (combinedData.col_types[col_idx] == 2) ? 64 : 32;
+                
+                if (party == BOB) {
+                    alice_val = Integer(bit_width, 0, ALICE);
+                    bob_val = convert_cell_to_int(local_data[i][col_idx], combinedData.col_types[col_idx], BOB);
+                } else { // ALICE
+                    alice_val = Integer(bit_width, 0, ALICE);
+                    bob_val = Integer(bit_width, 0, BOB);
+                }
+                
+                Integer ss_val = alice_val + bob_val;
+                combinedData.columns[col_idx].push_back(ss_val);
+            }
+
+            combinedData.flags.push_back(emp::Integer(1, 0, ALICE) + emp::Integer(1, 1, BOB));
+            //combinedData.flags.push_back(combinedData.columns[2][alice_size + i]);
+    }
+   
+    
+    }
+
+
+void operation(SecureRelation &combinedData, std::vector<int> relevant_columns, const int party) //add another parameter for the stats
+    {  
+        get_schema(combinedData);
+        
+        /*for (int i = 0; i < combinedData.col_types.size() ; i++){
+            std::cout << combinedData.col_types[i] << ", ";
+        }std::cout << endl;*/
+        
+        if (csvFileName.empty())
+        {
+            std::cerr << "Error: CSV file name not provided.\n";
+            return;
+        }
+
+        std::ifstream file(csvFileName);
+        if (!file.is_open())
+        {
+            std::cerr << "Error: Failed to open CSV file: " << csvFileName << std::endl;
+            return;
+        }
+ 
+        
+         // 1. READ & ISOLATE
+        std::vector<std::vector<std::string>> local_data;
+        std::string line;
+        
+        int num_rows_to_read = alice_size; //alice_size == bob_size so this is okay
+        int num_rows_read = 0;
+        while (std::getline(file, line) && num_rows_read < num_rows_to_read)
+        {   //std::cout << "Raw line: \n" << line << "\n";
+            std::stringstream ss(line);
+            std::string cell;
+            std::vector<std::string> parsed_row;
+            while (std::getline(ss, cell, delimiter))
+            {  
+                //std::cout << cell << "\n";
+                parsed_row.push_back(cell);
+            }
+            local_data.push_back(parsed_row);
+            num_rows_read+=1;
+        }
+        file.close();
+        
+        // Track how many actual rows were read from the CSV before we pad with dummies
+        int num_real_rows = local_data.size();
+        // 3. SYNCHRONIZE
+        
+        // --- Phase A: Alice's Inputs ---
+        for (int i = 0; i < alice_size; i++) {
+            for (int col_idx : relevant_columns) {
+                Integer alice_val, bob_val;
+                int bit_width = (combinedData.col_types[col_idx] == 2) ? 64 : 32;
+                
+                if (party == ALICE) {
+                    alice_val = convert_cell_to_int(local_data[i][col_idx], combinedData.col_types[col_idx], ALICE);
+                    bob_val = Integer(bit_width, 0, BOB);
+                } else { // BOB
+                    alice_val = Integer(bit_width, 0, ALICE);
+                    bob_val = Integer(bit_width, 0, BOB);
+                }
+                
+                Integer ss_val = alice_val + bob_val;
+                combinedData.columns[col_idx].push_back(ss_val);
+                //std::cout << "check3\n";
+            }
+            
+            // --- NEW: Add the Row Flag ---
+            combinedData.flags.push_back(emp::Integer(1, 1, ALICE) + emp::Integer(1, 0, BOB));
+            //combinedData.flags.push_back(combinedData.columns[2][i]);
+            
+        }
+
+        // --- Phase B: Bob's Inputs ---
+        for (int i = 0; i < bob_size; i++) {
+            for (int col_idx : relevant_columns) {
+                Integer alice_val, bob_val;
+                int bit_width = (combinedData.col_types[col_idx] == 2) ? 64 : 32;
+                
+                if (party == BOB) {
+                    alice_val = Integer(bit_width, 0, ALICE);
+                    bob_val = convert_cell_to_int(local_data[i][col_idx], combinedData.col_types[col_idx], BOB);
+                } else { // ALICE
+                    alice_val = Integer(bit_width, 0, ALICE);
+                    bob_val = Integer(bit_width, 0, BOB);
+                }
+                
+                Integer ss_val = alice_val + bob_val;
+                combinedData.columns[col_idx].push_back(ss_val);
+            }
+
+            combinedData.flags.push_back(emp::Integer(1, 0, ALICE) + emp::Integer(1, 1, BOB));
+            //combinedData.flags.push_back(combinedData.columns[2][alice_size + i]);
+        }
+   
+    
+    }
+
+
+void operation(PublicRelation &combinedData) //add another parameter for the stats
+    {  
+        get_schema(combinedData);
+        
         if (csvFileName.empty())
         {
             std::cerr << "Error: CSV file name not provided.\n";
@@ -219,56 +477,20 @@ protected:
 
         // Track how many actual rows were read from the CSV before we pad with dummies
         int num_real_rows = local_data.size();
-
-        // 3. SYNCHRONIZE
-        
-        // --- Phase A: Alice's Inputs ---
-        for (int i = 0; i < alice_size; i++) {
+ 
+        for (int i = 0; i < num_real_rows; i++) {
             for (int col_idx = 0; col_idx < num_cols; col_idx++) {
-                Integer alice_val, bob_val;
-                int bit_width = (combinedData.col_types[col_idx] == 2) ? 64 : 32;
-                
-                if (party == ALICE) {
-                    alice_val = convert_cell_to_int(local_data[i][col_idx], combinedData.col_types[col_idx], ALICE);
-                    bob_val = Integer(bit_width, 0, BOB);
-                } else { // BOB
-                    alice_val = Integer(bit_width, 0, ALICE);
-                    bob_val = Integer(bit_width, 0, BOB);
-                }
-                
-                Integer ss_val = alice_val + bob_val;
-                combinedData.columns[col_idx].push_back(ss_val);
+                int val = convert_cell_to_int(local_data[i][col_idx], combinedData.col_types[col_idx]);
+                combinedData.true_cols[col_idx].push_back(val);
             }
-            
-            // --- NEW: Add the Row Flag ---
-            combinedData.flags.push_back(emp::Integer(1, 0, ALICE) + emp::Integer(1, 1, BOB));
         }
-
-        // --- Phase B: Bob's Inputs ---
-        for (int i = 0; i < bob_size; i++) {
-            for (int col_idx = 0; col_idx < num_cols; col_idx++) {
-                Integer alice_val, bob_val;
-                int bit_width = (combinedData.col_types[col_idx] == 2) ? 64 : 32;
-                
-                if (party == BOB) {
-                    alice_val = Integer(bit_width, 0, ALICE);
-                    bob_val = convert_cell_to_int(local_data[i][col_idx], combinedData.col_types[col_idx], BOB);
-                } else { // ALICE
-                    alice_val = Integer(bit_width, 0, ALICE);
-                    bob_val = Integer(bit_width, 0, BOB);
-                }
-                
-                Integer ss_val = alice_val + bob_val;
-                combinedData.columns[col_idx].push_back(ss_val);
-            }
-
-            combinedData.flags.push_back(emp::Integer(1, 0, ALICE) + emp::Integer(1, 1, BOB));
-    }
    
     
     }
 
 }
+
+
 ;
 
 

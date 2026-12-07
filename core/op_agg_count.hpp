@@ -12,7 +12,9 @@ protected:
         
         // Sum up the flag bits.
         for(const auto& flag : relation.flags) {
-            count = count + flag;
+            emp::Integer aligned_flag(32, 0, emp::PUBLIC);
+            aligned_flag = flag;
+            count = count + aligned_flag;
         }
 
         // Create a result relation with only one row.
