@@ -257,7 +257,7 @@ int main(int argc, char** argv) {
 
     EquiJoinOperatorSyscat* j4 = new EquiJoinOperatorSyscat(0,0);
     start_time = std::chrono::high_resolution_clock::now();
-    SecureRelation j4output = j4->execute(j2output, f3output);
+    SecureRelation j4output = j4->execute(j3output, f3output);
     end_time = std::chrono::high_resolution_clock::now();
     duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
     std::cout << "Join 4 size: "<< j3output.flags.size() << std::endl;

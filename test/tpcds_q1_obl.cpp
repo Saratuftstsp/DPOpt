@@ -240,7 +240,7 @@ int main(int argc, char** argv) {
     }; 
 
     std::vector<int> num_rows = {
-    50, 50, 50
+    1000, 1000, 6
     };
 
 
@@ -261,7 +261,7 @@ int main(int argc, char** argv) {
 
 
     GlobalStringEncoder encoder;
-    get_public_string_encoding(encoder);
+    //get_public_string_encoding(encoder);
     get_relations(party, tpcds_numcols, num_rows, rels_dict, encoder, schema_dict);
     //load_domains(rel_stats_dict, tpcds_tables, relevant_columns_idxs);
 

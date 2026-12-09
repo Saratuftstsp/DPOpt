@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
     }; 
 
     std::vector<int> num_rows = {
-    50, 50, 50, 50, 50
+    1000, 1000, 2, 4
     };
 
 
@@ -178,7 +178,7 @@ int main(int argc, char** argv) {
     GlobalStringEncoder encoder;
     get_relations(party, tpcds_numcols, num_rows, rels_dict, encoder, schema_dict);
 
-    std::cout << "Experiment: TPC-DS q2, Scale=25, Oblivious -" << endl;
+
     FilterOperatorSyscat* f1 = new FilterOperatorSyscat(1, Integer(32, 17, PUBLIC), "eq");
     auto start_time = std::chrono::high_resolution_clock::now();
     SecureRelation f1output = f1->execute(*rels_dict["store_sales"]);

@@ -254,7 +254,7 @@ int main(int argc, char** argv) {
 
 
     GlobalStringEncoder encoder;
-    get_public_string_encoding(encoder);
+    //get_public_string_encoding(encoder);
     get_relations(party, tpcds_numcols, num_rows, rels_dict, encoder, schema_dict);
     //load_domains(rel_stats_dict, tpcds_tables, relevant_columns_idxs);
 
@@ -278,6 +278,8 @@ int main(int argc, char** argv) {
     auto total_runtime_us = duration_us;
     std::cout << "Filter 1 runtime: "<< duration_us << " micro_sec" << std::endl;
 
+    
+
 
     std::vector<std::pair<int,int>> cs1d_index = { {0,108}, {94,217}, {188,337}, {293,455}, {397,569}, {498,709}, {623,838}, {737,952}, {836,1000} };
     std::vector<int> cs2dh_over = {  15, 16, 15, 16, 20, 17, 20, 15, 14 };
@@ -294,7 +296,6 @@ int main(int argc, char** argv) {
     duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
     total_runtime_us += duration_us;
     std::cout << "Filter 2 runtime: "<< duration_us << " micro_sec" << std::endl;
-    
 
     EquiJoinOperatorSyscat* j1 = new EquiJoinOperatorSyscat(0,0);
     std::vector<SecureRelation> j1outputs;

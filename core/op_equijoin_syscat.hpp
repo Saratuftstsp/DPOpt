@@ -23,6 +23,7 @@ public:
     int mf2 = 1;
     int card1 = 1;
     int card2 = 1;
+    int spec_card_est = 0;
     Stats* stats1 = nullptr;
     Stats* stats2 = nullptr;
 
@@ -80,7 +81,7 @@ SecureRelation EquiJoinOperatorSyscat::operation(const SecureRelation& rel1, con
             //result.flags[result_row_index] = emp::Integer(1, 0, PUBLIC);
         }
     }
-    if (mf1>1 || mf2>1) {this->prune(&result);}
+    if (spec_card_est>0 || mf1>1 || mf2>1) {this->prune(&result);}
     return result;
 }
 
@@ -171,9 +172,12 @@ void EquiJoinOperatorSyscat::prune(SecureRelation* rel){
     //std::cout << "Sort time for individual operator "<< duration_us << " micro_sec" << std::endl;
 
     start_time = std::chrono::high_resolution_clock::now();
-     // Estimate the cardinality using the technique from "Simplicity Done Right"
-    float num_unique = min(float(card1)/mf1, float(card2)/mf2); //to keep the fractional part of card/mf convert card to a float
-    int card_est = ceil(num_unique * mf1 * mf2);
+    int card_est = spec_card_est; //assume this is run using special
+    if(spec_card_est == 0){ //case where this is run using DPOpt
+        // Estimate the cardinality using the technique from "Simplicity Done Right"
+        float num_unique = min(float(card1)/mf1, float(card2)/mf2); //to keep the fractional part of card/mf convert card to a float
+        card_est = ceil(num_unique * mf1 * mf2);
+    }
     std::cout << "Cardinality estimate: " << card_est << endl;
 
     int num_rows = rel->flags.size();

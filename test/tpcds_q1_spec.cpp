@@ -156,13 +156,12 @@ int main(int argc, char** argv) {
     }; 
 
     std::vector<int> num_rows = {
-    1000, 1000, 1000
+    1000, 1000, 15
     };
 
 
     //3. Get relations
     std::map<string, SecureRelation*> rels_dict;
-    std::map<string, std::vector<Stats>> rel_stats_dict;
     std::map<string, std::vector<int>> schema_dict;
     std::map<string, int> tpch_numcols_dict;
     for(int i =0; i < NUM_TABLES; i++){
@@ -170,7 +169,6 @@ int main(int argc, char** argv) {
         int numcols = tpcds_numcols[i];
         tpch_numcols_dict[relname] = numcols;
         rels_dict[relname] = new SecureRelation(numcols, 0);
-        rel_stats_dict[relname] = std::vector<Stats>(numcols);
         std::vector<int> schema;
         schema_dict[tpcds_tables[i]] = schema;
     }
@@ -220,13 +218,13 @@ int main(int argc, char** argv) {
     std::cout << "Join 1 runtime: "<< duration_us << " micro_sec" << std::endl;
 
     //std::vector<std::pair<int,int>> ws1d_index = { {0,190}, {32,390}, {74,588}, {121,789}, {154,971}, {182,1000}, {198,1000}, {229,1000}, {261,1000} };
-    std::vector<int> ws1dh_over = {  190, 200, 198, 201, 182, 176, 190, 192, 185 };
+    std::vector<int> ws1dh_over = {  190, 200, 198, 201, 182, 176, 190, 192, 185 }; //sums to >1000 for 10 users and epsilon 1, delta 0.0005
     int ws1dh_sum = std::accumulate(ws1dh_over.begin(), ws1dh_over.end(), 0);
     std::cout << "Web Sales 1dh (special) sum: " << ws1dh_sum << endl;
 
     EquiJoinOperatorSyscat* j2 = new EquiJoinOperatorSyscat(0,0);
     start_time = std::chrono::high_resolution_clock::now();
-    SecureRelation j2output = j2->execute(f2output, *rels_dict["web_sales"]);
+    SecureRelation j2output = j2->execute(j1output, *rels_dict["web_sales"]);
     end_time = std::chrono::high_resolution_clock::now();
     duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
     std::cout << "Join 2 size: "<< j2output.flags.size() << std::endl;
@@ -240,7 +238,7 @@ int main(int argc, char** argv) {
     std::cout << "Count runtime: "<< duration_us << " micro_sec" << std::endl;
     std::cout << "Aggregate answer: " << agg_output.columns[0][0].reveal<int>() << endl;
 
-    Integer pad_count(32,0,PUBLIC);
+    /*Integer pad_count(32,0,PUBLIC);
     Integer increment(32,1,PUBLIC);
     Integer pad_val(32,-1,PUBLIC);
     for(int k = 0; k < j2output.columns[0].size(); k++){
@@ -252,7 +250,8 @@ int main(int argc, char** argv) {
     end_time = std::chrono::high_resolution_clock::now();
     duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
     std::cout << "Getting rid of padding runtime: "<< duration_us << " micro_sec" << std::endl;
-    std::cout << "Padding with flag set to 1: "<< pad_count.reveal<int>() << std::endl;
+    std::cout << "Padding with flag set to 1: "<< pad_count.reveal<int>() << std::endl;*/
+
     std::cout << "Peak Memory: " << getPeakMemoryBytes() << " bytes\n";
    
 

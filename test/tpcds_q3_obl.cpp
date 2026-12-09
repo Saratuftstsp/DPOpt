@@ -238,7 +238,7 @@ int main(int argc, char** argv) {
     }; 
 
     std::vector<int> num_rows = {
-    12, 12, 12, 12, 12
+    1000, 1000, 1, 1, 1
     };
 
 

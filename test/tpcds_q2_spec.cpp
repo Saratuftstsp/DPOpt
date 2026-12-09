@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
     }; 
 
     std::vector<int> num_rows = {
-    1000, 1000, 1000, 1000
+    1000, 1000, 2, 4
     };
 
 
@@ -227,7 +227,7 @@ int main(int argc, char** argv) {
 
     EquiJoinOperatorSyscat* j2 = new EquiJoinOperatorSyscat(0,0);
     start_time = std::chrono::high_resolution_clock::now();
-    SecureRelation j2output = j2->execute(f2output, *rels_dict["web_sales"]);
+    SecureRelation j2output = j2->execute(j1output, *rels_dict["web_sales"]);
     end_time = std::chrono::high_resolution_clock::now();
     duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
     std::cout << "Join 2 size: "<< j2output.flags.size() << std::endl;
@@ -249,19 +249,6 @@ int main(int argc, char** argv) {
     std::cout << "Count runtime: "<< duration_us << " micro_sec" << std::endl;
     std::cout << "Aggregate answer: " << agg_output.columns[0][0].reveal<int>() << endl;
 
-    Integer pad_count(32,0,PUBLIC);
-    Integer increment(32,1,PUBLIC);
-    Integer pad_val(32,-1,PUBLIC);
-    for(int k = 0; k < j2output.columns[0].size(); k++){
-        emp::Bit cond = (j2output.columns[0][k] == pad_val);
-        emp::Bit f = j2output.flags[k][0];
-        cond = cond & f;
-        pad_count = emp::If(cond, pad_count+increment, pad_count);
-    }
-    end_time = std::chrono::high_resolution_clock::now();
-    duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
-    std::cout << "Getting rid of padding runtime: "<< duration_us << " micro_sec" << std::endl;
-    std::cout << "Padding with flag set to 1: "<< pad_count.reveal<int>() << std::endl;
     std::cout << "Peak Memory: " << getPeakMemoryBytes() << " bytes\n";
    
 
