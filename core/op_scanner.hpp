@@ -14,9 +14,9 @@
 #include "_op_unary.hpp"
 #include "global_string_encoder.hpp"
 
-#include <pqxx/pqxx>
+//#include <pqxx/pqxx>
 
-using namespace pqxx;
+//using namespace pqxx;
 using namespace std;
 
 enum class DataType{
