@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
     }; 
 
     std::vector<int> num_rows = {
-    1000, 1000, 2, 4
+    1000, 1000, 1000, 1000
     };
 
 
