@@ -68,7 +68,7 @@ ENDIF(${ENABLE_FLOAT})
 #add_test_case_with_run(tpchQuery4)
 #add_test_case_with_run(string_data_read)
 
-# add_test_case_with_run(tpcds_q1)
+add_test_case_with_run(tpcds_q1)
 # add_test_case_with_run(tpcds_q2)
 # add_test_case_with_run(tpcds_q3)
 # add_test_case_with_run(tpcds_q1_eps2)
