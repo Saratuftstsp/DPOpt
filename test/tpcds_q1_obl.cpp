@@ -16,7 +16,7 @@
 #include "core/plan_node.hpp"
 #include "core/op_scanner_ss.hpp"
 //#include "core/dpoptimizer.hpp"
-#include "core/costModel.hpp"
+//#include "core/costModel.hpp"
 #include "core/global_string_encoder.hpp"
 #include <tuple>
 #include <sys/resource.h>
