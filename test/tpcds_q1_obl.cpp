@@ -239,8 +239,9 @@ int main(int argc, char** argv) {
     2,2,1
     }; 
 
+    int smaller_num_rows = atoi (argv[3]);
     std::vector<int> num_rows = {
-    1000, 1000, 1000
+    1000, 1000, smaller_num_rows
     };
 
 
