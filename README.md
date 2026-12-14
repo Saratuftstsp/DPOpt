@@ -1,7 +1,10 @@
 ## DPOpt: Differentially Private Query Optimization
 ### System Overview
 DPOpt is a privacy-aware encrypted database query engine that optimizes queries using Differentially Private statistics over the encrypted data.
-![System Design Diagram](./system-design.png)
+<p align="center">
+  <img src="./your-diagram.png" alt="System Design Diagram" width="700">
+</p>
+
 
 Main contributions:
 1. Oblivious Counting to construct histograms over secret-shared data from multiple parties.
