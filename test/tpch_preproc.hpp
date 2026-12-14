@@ -193,15 +193,15 @@ public:
 
         //3. For each column, if schema specifies type string, add to mapping
         std::cout << "Schema size: "; std::cout << schema.size() << std::endl;
-        std::cout << "Number of columns found: "; std::cout << local_data[0].size() << std::endl;
-        std::cout << "Number of rows found: "; std::cout << local_data.size() << std::endl;
+        //std::cout << "Number of columns found: "; std::cout << local_data[0].size() << std::endl;
+        //std::cout << "Number of rows found: "; std::cout << local_data.size() << std::endl;
         for(int i = 0; i < schema.size(); i++){
             if (schema[i]==3){
                 for(int j = 0; j < local_data.size(); j++){
                     std::string data = local_data[j][i];
                     uint32_t encoding = global_encoder.encode(data);
                 }
-            } std::cout << "Encoded column "; std::cout<< i << std::endl;
+            } //std::cout << "Encoded column "; std::cout<< i << std::endl;
         }
 
         //4. Create domain: std::vector<unordered_set> domains
@@ -273,7 +273,7 @@ public:
             relation_domains[relname] = std::vector<std::unordered_set<int>>(schema.size());
             std::cout << "Relation name: " << relname << std::endl;
             read_csv(fname1, schema, relation_domains[relname]);
-            std::cout << "check" << endl;
+            //std::cout << "check" << endl;
             read_csv(fname2, schema, relation_domains[relname]);
         }
         save_mapping();

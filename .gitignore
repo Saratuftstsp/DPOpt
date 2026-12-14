@@ -8,3 +8,14 @@ Makefile
 bin/
 exp/
 exp_result/
+frequency_lot.png
+frequency_plot1000.png
+get_runtimes.sh
+notes.txt
+plot_jnc.py
+test_jon.py
+test.txt
+tpch_data/
+rand_data/
+.DS_Store
+tpcds/domain

@@ -24,7 +24,7 @@
 
 using namespace emp;
 
-#define NUM_OF_ROWS 20
+#define NUM_OF_ROWS 10
 
 
 
@@ -457,7 +457,7 @@ int main(int argc, char** argv) {
         
         std::cout << "DP run " << i << ": "<< endl;
         
-        query4_dp_ops(rels_dict, encoder, schema_dict, rel_stats_dict); 
+        //query4_dp_ops(rels_dict, encoder, schema_dict, rel_stats_dict); 
     }
   
     io->flush();

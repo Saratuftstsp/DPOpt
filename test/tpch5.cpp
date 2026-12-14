@@ -25,7 +25,7 @@
 
 using namespace emp;
 
-#define NUM_OF_ROWS 20
+#define NUM_OF_ROWS 2
 
 
 
@@ -340,9 +340,9 @@ void tpch_q5_dp_ops(std::map<string, SecureRelation*> rels_dict, GlobalStringEnc
     auto end_time = std::chrono::high_resolution_clock::now();
     auto duration_filter_by_fixed_value = std::chrono::duration_cast<std::chrono::milliseconds>((end_time - start_time)).count();
     auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
-    //query_output->print_relation("Decrypted query output:");
+    query_output->print_relation("Decrypted query output:");
     //std::vector<string> relnames = {"customer", "orders", "lineitem", "nation"};
-    //decode_and_print_relation(*query_output, encoder, schema_dict, relnames);
+    //decode_and_print_relation(*rels_dict["customer"], encoder, schema_dict, {"customer"});
     std::cout << "String Join query runtime dp case: " << duration_us << " micro_sec" << std::endl;
 
 }
@@ -541,8 +541,8 @@ int main(int argc, char** argv) {
     GlobalStringEncoder encoder;
     get_public_string_encoding(encoder);
     get_relations(party, tpch_numcols, alice_rows, bob_rows, rels_dict, encoder, schema_dict);
-    load_domains(rel_stats_dict, tpch_tables);
-    get_noisy_relation_statistics(rels_dict, tpch_numcols_dict, party, rel_stats_dict);
+    //load_domains(rel_stats_dict, tpch_tables);
+    //get_noisy_relation_statistics(rels_dict, tpch_numcols_dict, party, rel_stats_dict);
 
     /*for(int i = 0; i < rel_stats_dict["lineitem"][0].domain.size(); i++){
         std::cout << "Customer " << rel_stats_dict["lineitem"][0].domain[i] << " true count and noisy count in lineitem: " << rel_stats_dict["lineitem"][0].mcf_priv[i].reveal<int>() << ", " << rel_stats_dict["lineitem"][0].mcf_noisy[i] << endl;
@@ -567,12 +567,12 @@ int main(int argc, char** argv) {
 
     // previous ops
     //std::cout << "TPCH Q5 Oblivious run: " << endl;
-    tpch_q5_prev_ops(rels_dict, encoder, schema_dict);
+    //tpch_q5_prev_ops(rels_dict, encoder, schema_dict);
     /*for(int i = 0; i < 2; i++){
         std::cout << "\nNoise addition iteration " << i << ": " << endl;
         get_noisy_relation_statistics(rels_dict, tpch_numcols_dict, party, rel_stats_dict);
         std::cout << "TPCH Q5 DP run " << i << ": "<< endl;
-        tpch_q5_dp_ops_obl_plan(rels_dict, encoder, schema_dict, rel_stats_dict);
+        //tpch_q5_dp_ops_obl_plan(rels_dict, encoder, schema_dict, rel_stats_dict);
         tpch_q5_dp_ops(rels_dict, encoder, schema_dict, rel_stats_dict);
         std::cout << "\n____________________________________________________________________________________________________________________________________\n\n" << endl;
     }*/
