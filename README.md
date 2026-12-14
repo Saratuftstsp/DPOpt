@@ -1,5 +1,5 @@
 ## DPOpt: Differentially Private Query Optimization
-### Secure implementations of operators obtained from SPECIAL: Synopsis Assisted Secure Collaborative Analytics
+Secure implementations of operators obtained from SPECIAL: Synopsis Assisted Secure Collaborative Analytics
 
 ### Dependencies
 1. emp-toolkit (v0.3.x)
