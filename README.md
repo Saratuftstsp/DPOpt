@@ -9,16 +9,17 @@ https://github.com/emp-toolkit/emp-ot.git
 3. emp-sh2pc (v0.3.x)
 https://github.com/emp-toolkit/emp-sh2pc.git 
 
-***If you choose to use the cmake commands below, please ensure the right version of the dependencies are cloned and installed in your same directory as DPOpt before building this project.
+***If you choose to use the cmake commands below, please ensure the right version of the dependencies are cloned and installed in the same directory as DPOpt before building this project.
 
 ### Compilation
+The given commands assume the dependencies are installed in the parent directory of DPOpt, under the subdirectory called "emp". Please change the commands accordingly if you install the dependencies elsewhere.
 After you have installed dependencies, switch to the root directory of DPOpt and run the following in the specified order:
 
-1. `cmake -S . -B local-build \
-  -DCMAKE_PREFIX_PATH=$HOME/emp \
-  -DCMAKE_FOLDER=$HOME/emp \
-  -Demp-ot_DIR=$HOME/emp/cmake \
-  -DCMAKE_INSTALL_PREFIX=$HOME/DPOpt-install
+1. `cmake -S . -B build-server \
+  -DCMAKE_PREFIX_PATH="$(pwd)/emp" \
+  -DCMAKE_FOLDER="$(pwd)/emp" \
+  -Demp-ot_DIR="$(pwd)/emp/cmake" \
+  -DCMAKE_INSTALL_PREFIX="$(pwd)"
 `
 
 2. `cmake --build local-build -j2`
