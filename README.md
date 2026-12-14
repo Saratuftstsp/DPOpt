@@ -1,6 +1,6 @@
 ## DPOpt: Differentially Private Query Optimization
 ### System Overview
-DPOpt is a privacy-aware encrypted database query engine that optimizes queries using Differentially Private statistics over the encrypted data.
+DPOpt is a privacy-aware encrypted database query engine that optimizes queries using differentially private statistics. The garbled circuits model of multi-party secure computation is used to run queries over the union of data from multiple distrustful data-owners. A joint noise protocol is used to compute differentially private statistics. Additive secret shares are used to send data to the servers.
 <p align="center">
   <img src="./system_design.png" alt="System Design Diagram" width="700">
 </p>
