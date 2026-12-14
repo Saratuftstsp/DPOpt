@@ -19,3 +19,5 @@ tpch_data/
 rand_data/
 .DS_Store
 tpcds/domain
+synopsis/
+exp/
