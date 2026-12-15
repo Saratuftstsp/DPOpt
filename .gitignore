@@ -20,4 +20,4 @@ rand_data/
 .DS_Store
 tpcds/domain
 synopsis/
-exp/
+workload/workload_special.sql

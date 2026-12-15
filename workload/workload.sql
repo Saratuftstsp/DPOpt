@@ -1,37 +1,71 @@
--- Q1 Range query
-SELECT * FROM financial.loan WHERE financial.loan.duration = 36;
+-- Q1 (synthetic) 2 FK-FK joins
+SELECT COUNT(*)
+FROM store_sales ss
+JOIN catalog_sales cs
+  ON ss.ss_item_sk = cs.cs_item_sk
+JOIN web_sales ws
+  ON cs.cs_item_sk = ws.ws_item_sk
+WHERE ss.ss_quantity = 17
+  AND cs.cs_quantity = 17;
 
--- Q2 Range query 2
-SELECT * FROM financial.order WHERE financial.order.amount > 10000 and financial.order.amount < 20000 and financial.order.k_symbol = 'LEASING';
+-- Q2 (synthetic) 2 FK-FK joins, 1 PK-FK join
+SELECT COUNT(*)
+FROM store_sales ss
+JOIN catalog_sales cs
+  ON ss.ss_item_sk = cs.cs_item_sk
+JOIN web_sales ws
+  ON cs.cs_item_sk = ws.ws_item_sk
+JOIN item i
+  ON ws.ws_item_sk = i.i_item_sk
+WHERE ss.ss_quantity = 17
+  AND cs.cs_quantity = 17
+  AND ws.ws_quantity = 17;
 
--- Q3 Binary join 1 - non-expaanding join
-SELECT count(distinct b.account_id) FROM financial.client a, financial.disp b 
-where a.client_id = b.client_id and
-a.district_id = 18 and b.type = 'DISPONENT';
+-- Q3 (synthetic) 3 FK-FK joins, 1 PK-FK joins
+SELECT COUNT(*)
+FROM store_sales ss
+JOIN catalog_sales cs
+  ON ss.ss_item_sk = cs.cs_item_sk
+JOIN web_sales ws
+  ON cs.cs_item_sk = ws.ws_item_sk
+JOIN item i
+  ON ws.ws_item_sk = i.i_item_sk
+JOIN inventory inv
+  ON i.i_item_sk = inv.inv_item_sk
+WHERE ss.ss_quantity = 17
+  AND cs.cs_quantity = 17
+  AND ws.ws_quantity = 17
+  AND inv.inv_quantity_on_hand = 100;
 
--- Q4 Binary join 2 - expanding join (group by)
-SELECT a.date, count(a.date) FROM financial.account a, financial.trans b 
-where a.account_id = b.account_id and 
-b.operation = 'VYBER KARTOU' and a.district_id = 18
-group by a.date 
-order by count(a.date);
 
--- Q5 3 way join, mixed expanding and non-expanding
-SELECT count(distinct a.account_id) FROM financial.account a, financial.trans b, financial.order c
-where a.account_id = b.account_id and a.account_id = c.account_id and
-b.operation = 'VYBER KARTOU' and a.district_id = 18 and c.k_symbol = 'LEASING';
+-- Q4 (TPC-DS benchmark) 3 PK-FK 
+SELECT count(*)
+FROM store_sales ss
+JOIN household_demographics hd
+  ON ss.ss_hdemo_sk = hd.hd_demo_sk
+JOIN time_dim t
+  ON ss.ss_sold_time_sk = t.t_time_sk
+JOIN store s
+  ON ss.ss_store_sk = s.s_store_sk
+WHERE t.t_hour = 8
+  AND t.t_minute >= 30
+  AND hd.hd_dep_count = 5
+  AND s.s_store_name = 'ese';
 
--- Q6 3 way join, all expanding
-SELECT sum(a.amount) FROM financial.order a, financial.trans b, financial.disp c
-where a.account_id = b.account_id and b.account_id = c.account_id and
-b.operation = 'VYBER KARTOU' and a.k_symbol = 'LEASING';
-
--- Q7 4 way join I
-SELECT min(c.amount) FROM financial.account a, financial.trans b, financial.order c, financial.disp d
-where a.account_id = b.account_id and a.account_id = d.account_id and c.account_id = d.account_id and
-b.operation = 'VYBER KARTOU' and a.district_id = 18 and c.k_symbol = 'LEASING';
-
--- Q8 5 way join II
-SELECT max(c.amount) FROM financial.account a, financial.trans b, financial.order c, financial.disp d, financial.loan e
-where a.account_id = b.account_id and b.account_id = c.account_id and c.account_id = d.account_id and 
-b.operation = 'VYBER KARTOU' and c.k_symbol = 'LEASING' and a.district_id = 18 and  e.duration = 36;
+-- Q5 (TPC-DS benchmark) 3 PK-FK 
+SELECT count(*)
+FROM store_sales ss
+JOIN date_dim d
+  ON ss.ss_sold_date_sk = d.d_date_sk
+JOIN item i
+  ON ss.ss_item_sk = i.i_item_sk
+JOIN customer_demographics cd
+  ON ss.ss_cdemo_sk = cd.cd_demo_sk
+JOIN promotion p
+  ON ss.ss_promo_sk = p.p_promo_sk
+WHERE cd.cd_gender = 'M'
+  AND cd.cd_marital_status = 'M'
+  AND cd.cd_education_status = '4 yr Degree'
+  AND (p.p_channel_email = 'N'
+       OR p.p_channel_event = 'N')
+  AND d.d_year = 2001;
