@@ -237,8 +237,11 @@ int main(int argc, char** argv) {
     2,2,1,1,2
     }; 
 
+    int sr1 = atoi (argv[3]);
+    int sr2 = atoi (argv[4]);
+    int sr3 = atoi (argv[5]);
     std::vector<int> num_rows = {
-    1000, 1000, 1000, 1000, 1000
+    1000, 1000, sr1, sr2, sr3
     };
 
 

@@ -68,22 +68,29 @@ ENDIF(${ENABLE_FLOAT})
 #add_test_case_with_run(tpchQuery4)
 #add_test_case_with_run(string_data_read)
 
+# epsilon = 1 DPOpt
 add_test_case_with_run(tpcds_q1)
 add_test_case_with_run(tpcds_q2)
 add_test_case_with_run(tpcds_q3)
-# add_test_case_with_run(tpcds_q1_eps2)
-# add_test_case_with_run(tpcds_q1_eps3)
-# add_test_case_with_run(tpcds_q1_eps4)
-# add_test_case_with_run(tpcds_q1_eps5)
-# add_test_case_with_run(tpcds_q1_eps6)
+
+# Changing privacy budget DPOpt
+add_test_case_with_run(tpcds_q1_eps2)
+add_test_case_with_run(tpcds_q1_eps3)
+add_test_case_with_run(tpcds_q1_eps4)
+add_test_case_with_run(tpcds_q1_eps5)
+add_test_case_with_run(tpcds_q1_eps6)
+
+# epsilon = 1 SPECIAL
 add_test_case_with_run(tpcds_q1_spec)
 add_test_case_with_run(tpcds_q2_spec)
 add_test_case_with_run(tpcds_q3_spec)
+
+# Oblivious
 add_test_case_with_run(tpcds_q1_obl)
 add_test_case_with_run(tpcds_q2_obl)
 add_test_case_with_run(tpcds_q3_obl)
-#add_test_case_with_run(tpcds_preprocess)
 
+#add_test_case_with_run(tpcds_preprocess)
 #add_test_case_with_run(genMF)
 #add_test_case_with_run(joint_noise)
 #add_test_case_with_run(secshare)

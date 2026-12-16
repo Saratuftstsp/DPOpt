@@ -21,7 +21,6 @@ using namespace emp;
 
 //#define NUM_OF_ROWS 2
 #define NUM_TABLES 4
-#define STRING_MAPPING_FILENAME "tpcds_q1_string_mapping.csv"
 
 long getPeakMemoryBytes() {
     struct rusage usage;
@@ -156,8 +155,10 @@ int main(int argc, char** argv) {
     2,2,1,1
     }; 
 
+    int sr1 = atoi (argv[3]);
+    int sr2 = atoi (argv[4]);
     std::vector<int> num_rows = {
-    1000, 1000, 1000, 1000
+    1000, 1000, sr1, sr2
     };
 
 
